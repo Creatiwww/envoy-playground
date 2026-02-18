@@ -1,4 +1,4 @@
-# Envoy Weighted Round Robin Load Balancing Demo
+# Envoy Weighted Round Robin Load Balancing Demo with mTLS
 
 ## Build and Start Services
 
@@ -24,6 +24,22 @@ for i in {1..6}; do curl -s http://localhost:8080; echo ""; done
 {"service": "mock-service-1", "port": 8001, "message": "Hello from Mock Service 1"}
 ```
 
+## Test mTLS for mock-service-1
+
+`mock-service-1` is accessible via mTLS on port 8443. You need to provide client certificates:
+
+```bash
+curl -k https://localhost:8443/ \
+  --cert certs/client.crt \
+  --key certs/client.key \
+  --cacert certs/ca.crt
+```
+
+**Expected Output:**
+```json
+{"service": "mock-service-1", "port": 8001, "message": "Hello from Mock Service 1 (mTLS)"}
+```
+
 ## Simulate Service Failure
 
 Stop `mock-service-2` to demonstrate Envoy's health checking and automatic failover:
@@ -44,5 +60,14 @@ docker-compose stop mock-service-2
 
 ## Explanation
 
-- **Weighted Round Robin**: Envoy distributes requests evenly across healthy backends based on configured weights
+- **Weighted Round Robin**: Envoy distributes requests evenly across healthy backends based on configured weights (70% to mock-service-1, 30% to mock-service-2)
 - **Health Checking**: When `mock-service-2` is stopped, Envoy automatically detects the failure and routes all traffic to the remaining healthy service
+- **mTLS**: `mock-service-1` is protected with mutual TLS authentication. Clients must present valid certificates signed by the CA to access the service
+
+## Ports
+
+| Port | Description |
+|------|-------------|
+| 8080 | HTTP load balancer (routes to both services) |
+| 8443 | mTLS endpoint for mock-service-1 |
+| 9901 | Envoy admin interface |
